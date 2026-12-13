@@ -82,6 +82,45 @@ TEST_CASE("items: labels, limits, flags", "[wp_model]")
     TEST_ASSERT_TRUE(isnan(find(t, n, "Salon_Strip")->order));
 }
 
+TEST_CASE("items: String with options becomes a select tile", "[wp_model]")
+{
+    static const char *SEL =
+        "["
+        "{\"state\":\"ECO\",\"type\":\"String\",\"name\":\"Mode\",\"label\":\"Charging mode\",\"tags\":[\"Control\"],"
+        " \"stateDescription\":{\"readOnly\":false,\"options\":[{\"value\":\"X\",\"label\":\"from state\"}]},"
+        " \"commandDescription\":{\"commandOptions\":[{\"command\":\"SOLAR\",\"label\":\"Solar only\"},"
+        "  {\"command\":\"SOLAR_MIN\",\"label\":\"Solar + min\"},{\"command\":\"ECO\",\"label\":\"Eco (3-7 h)\"},"
+        "  {\"command\":\"FAST\",\"label\":\"Fast\"}]},"
+        " \"metadata\":{\"wallpanel\":{\"value\":\"\",\"config\":{\"span\":\"2\"}}}},"
+        "{\"state\":\"A\",\"type\":\"String\",\"name\":\"StateOpts\",\"tags\":[],"
+        " \"stateDescription\":{\"options\":[{\"value\":\"A\",\"label\":\"Alpha\"},{\"value\":\"B\"}]}},"
+        "{\"state\":\"A\",\"type\":\"String\",\"name\":\"ReadOnly\",\"tags\":[],"
+        " \"stateDescription\":{\"readOnly\":true,\"options\":[{\"value\":\"A\"},{\"value\":\"B\"}]}},"
+        "{\"state\":\"1\",\"type\":\"String\",\"name\":\"TooMany\",\"tags\":[],"
+        " \"stateDescription\":{\"options\":[{\"value\":\"1\"},{\"value\":\"2\"},{\"value\":\"3\"},{\"value\":\"4\"},{\"value\":\"5\"}]}},"
+        "{\"state\":\"x\",\"type\":\"String\",\"name\":\"Plain\",\"tags\":[]}"
+        "]";
+    static wp_tile_t t[8];
+    bool trunc;
+    int n = wp_model_parse_items(SEL, t, 8, &trunc);
+    TEST_ASSERT_EQUAL(5, n);
+    const wp_tile_t *m = find(t, n, "Mode");
+    TEST_ASSERT_EQUAL(WP_TILE_SELECT, m->kind);
+    TEST_ASSERT_EQUAL(2, m->span);
+    TEST_ASSERT_EQUAL(4, m->nopts);   // command options win over state options
+    TEST_ASSERT_EQUAL_STRING("SOLAR_MIN", m->opts[1].value);
+    TEST_ASSERT_EQUAL_STRING("Eco (3-7 h)", m->opts[2].label);
+    const wp_tile_t *s = find(t, n, "StateOpts");
+    TEST_ASSERT_EQUAL(WP_TILE_SELECT, s->kind);
+    TEST_ASSERT_EQUAL(1, s->span);
+    TEST_ASSERT_EQUAL_STRING("B", s->opts[1].label);   // no label: the value
+    TEST_ASSERT_EQUAL_STRING("Alpha", s->display);       // state option label shown
+    TEST_ASSERT_EQUAL(WP_TILE_VALUE, find(t, n, "ReadOnly")->kind);
+    TEST_ASSERT_EQUAL(0, find(t, n, "ReadOnly")->nopts);
+    TEST_ASSERT_EQUAL(WP_TILE_VALUE, find(t, n, "TooMany")->kind);
+    TEST_ASSERT_EQUAL(WP_TILE_VALUE, find(t, n, "Plain")->kind);
+}
+
 TEST_CASE("items: truncation and bad JSON", "[wp_model]")
 {
     static wp_tile_t t[3];

@@ -15,6 +15,8 @@ extern "C" {
 #endif
 
 esp_err_t webui_start(void);
+// The running server (httpd_handle_t), for handlers registered by the app; NULL before start.
+void *webui_handle(void);
 
 #ifdef __cplusplus
 }

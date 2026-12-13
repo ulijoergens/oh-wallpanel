@@ -82,6 +82,7 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(wifi_mgr_start());
     bool web_ok = webui_start() == ESP_OK;
+    if (web_ok) ui_register_web(webui_handle());
     time_sync_start();
     if (wp_oh_start() != ESP_OK) {
         ESP_LOGE(TAG, "openHAB client failed to start");

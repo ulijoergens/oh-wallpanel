@@ -37,7 +37,23 @@ typedef enum {
     WP_TILE_SETPOINT,    // - value +
     WP_TILE_VALUE,       // read-only value
     WP_TILE_SCENE,       // rule: run it; item with wallpanel="scene": send ON
+    WP_TILE_SELECT,      // one button per command/state option, the active one highlighted
 } wp_tile_kind_t;
+
+// Options of a select tile. Boards without PSRAM (round dimmer) show no select tiles and
+// keep the tile small.
+#if defined(ESP_PLATFORM) && !defined(CONFIG_SPIRAM)
+#define WP_OPT_MAX        1
+#else
+#define WP_OPT_MAX        4
+#endif
+#define WP_OPT_VALUE_MAX  23
+#define WP_OPT_LABEL_MAX  23
+
+typedef struct {
+    char value[WP_OPT_VALUE_MAX + 1];    // command sent / state matched
+    char label[WP_OPT_LABEL_MAX + 1];    // button text
+} wp_option_t;
 
 typedef struct {
     char name[WP_ITEM_NAME_MAX + 1];     // item name, or rule UID when is_rule
@@ -54,6 +70,9 @@ typedef struct {
     float min, max, step;                // setpoint limits, NAN = none
     char state[WP_STATE_MAX + 1];        // raw state: "ON", "38.6,52.9,0", "7.36 °C", "NULL"
     char display[WP_STATE_MAX + 1];      // openHAB displayState, else the raw state
+    int span;                            // tile width in grid columns (wallpanel span), >= 1
+    int nopts;                           // select tiles: options in opts
+    wp_option_t opts[WP_OPT_MAX];
 } wp_tile_t;
 
 const char *wp_tile_kind_name(wp_tile_kind_t k);

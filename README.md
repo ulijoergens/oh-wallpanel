@@ -98,6 +98,8 @@ After the first flash, update over Wi-Fi: upload `oh-wallpanel.bin` on the web U
 curl --data-binary @build/oh-wallpanel.bin http://<panel-ip>/api/ota
 ```
 
+Screenshot of the panel (Waveshare 4.3" only), optionally after switching to screen `n`: `curl -o screen.bmp "http://<panel-ip>/api/screen?tab=n"`.
+
 ## First start
 
 1. The panel opens an access point called `WallPanel-XXXX` and shows a QR code to join it.

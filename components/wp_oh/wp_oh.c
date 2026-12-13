@@ -289,7 +289,7 @@ static bool load_screen(wp_oh_screen_t *s, const char *tag, const char *title, b
     esp_err_t err;
     snprintf(path, sizeof(path),
              "/rest/items?tags=%s&metadata=wallpanel&recursive=false"
-             "&fields=name,type,groupType,label,state,transformedState,tags,metadata,stateDescription", tag);
+             "&fields=name,type,groupType,label,state,transformedState,tags,metadata,stateDescription,commandDescription", tag);
     int status = http_request(HTTP_METHOD_GET, path, NULL, NULL, b, &err);
     if (status != 200) {
         set_error("items of %s: %s", tag, http_problem(status, err, p, sizeof(p)));

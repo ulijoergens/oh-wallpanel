@@ -3,11 +3,13 @@
 #include "ui.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "bsp/board.h"
 #include "bsp/lvgl_port.h"
 #include "esp_heap_caps.h"
+#include "esp_http_server.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "esp_log.h"
@@ -732,4 +734,57 @@ void ui_screen(bool on)
     if (on) lv_display_trigger_activity(NULL);
     set_backlight(on);
     lvgl_port_unlock();
+}
+
+// Developer aid: GET /api/screen[?tab=n] returns the screen as a BMP (RGB565), so the
+// layout can be checked over the network. With tab, that screen is shown first (the home
+// timeout brings the panel back). Boards without a frame buffer answer 501.
+static esp_err_t api_screen(httpd_req_t *req)
+{
+#if BOARD_HAS_FRAMEBUFFER
+    char q[32], v[8];
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) == ESP_OK &&
+        httpd_query_key_value(q, "tab", v, sizeof(v)) == ESP_OK) {
+        ui_show_tab(atoi(v), 0);
+        vTaskDelay(pdMS_TO_TICKS(400));   // let LVGL draw it
+    }
+    void *fbv = NULL;
+    if (!s_panel || board_framebuffer(s_panel, &fbv) != ESP_OK || !fbv) {
+        return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "no frame buffer");
+    }
+    // BITMAPFILEHEADER + BITMAPINFOHEADER (BI_BITFIELDS) + RGB565 masks; negative height = top-down
+    const uint32_t row = LCD_H_RES * 2, img = row * LCD_V_RES, off = 14 + 40 + 12;
+    uint8_t h[66] = {'B', 'M'};
+#define PUT32(o, x) do { uint32_t _x = (x); memcpy(&h[o], &_x, 4); } while (0)
+    PUT32(2, off + img);
+    PUT32(10, off);
+    PUT32(14, 40);
+    PUT32(18, LCD_H_RES);
+    PUT32(22, (uint32_t)(-(int32_t)LCD_V_RES));
+    h[26] = 1;
+    h[28] = 16;
+    PUT32(30, 3);
+    PUT32(34, img);
+    PUT32(54, 0xF800);
+    PUT32(58, 0x07E0);
+    PUT32(62, 0x001F);
+#undef PUT32
+    httpd_resp_set_type(req, "image/bmp");
+    if (httpd_resp_send_chunk(req, (const char *)h, sizeof(h)) != ESP_OK) return ESP_FAIL;
+    const char *fb = fbv;
+    for (int y = 0; y < LCD_V_RES; y += 8) {
+        int n = LCD_V_RES - y < 8 ? LCD_V_RES - y : 8;
+        if (httpd_resp_send_chunk(req, fb + (size_t)y * row, row * n) != ESP_OK) return ESP_FAIL;
+    }
+    return httpd_resp_send_chunk(req, NULL, 0);
+#else
+    return httpd_resp_send_err(req, HTTPD_501_METHOD_NOT_IMPLEMENTED, "no frame buffer on this board");
+#endif
+}
+
+void ui_register_web(void *httpd)
+{
+    if (!httpd) return;
+    static const httpd_uri_t u = {.uri = "/api/screen", .method = HTTP_GET, .handler = api_screen};
+    if (httpd_register_uri_handler(httpd, &u) != ESP_OK) ESP_LOGW(TAG, "cannot register /api/screen");
 }

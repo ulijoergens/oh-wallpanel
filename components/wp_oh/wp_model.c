@@ -17,6 +17,7 @@ const char *wp_tile_kind_name(wp_tile_kind_t k)
     case WP_TILE_SETPOINT: return "setpoint";
     case WP_TILE_VALUE: return "value";
     case WP_TILE_SCENE: return "scene";
+    case WP_TILE_SELECT: return "select";
     }
     return "?";
 }
@@ -96,6 +97,7 @@ static bool kind_from_override(const char *v, wp_tile_kind_t *out)
         {"switch", WP_TILE_SWITCH}, {"dimmer", WP_TILE_DIMMER}, {"color", WP_TILE_COLOR},
         {"rollershutter", WP_TILE_ROLLER}, {"roller", WP_TILE_ROLLER},
         {"setpoint", WP_TILE_SETPOINT}, {"value", WP_TILE_VALUE}, {"scene", WP_TILE_SCENE},
+        {"select", WP_TILE_SELECT},
     };
     if (!v) return false;
     for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++) {
@@ -108,8 +110,9 @@ static bool kind_from_override(const char *v, wp_tile_kind_t *out)
 }
 
 // FSD §3.1 table.
-static wp_tile_kind_t default_kind(const char *base, const char *group_base, const cJSON *tags)
+static wp_tile_kind_t default_kind(const char *base, const char *group_base, const cJSON *tags, int nopts)
 {
+    if (strcmp(base, "String") == 0 && nopts >= 2) return WP_TILE_SELECT;
     if (strcmp(base, "Switch") == 0) return WP_TILE_SWITCH;
     if (strcmp(base, "Dimmer") == 0) return WP_TILE_DIMMER;
     if (strcmp(base, "Color") == 0) return WP_TILE_COLOR;
@@ -152,18 +155,58 @@ static void parse_item(const cJSON *it, wp_tile_t *t)
     copy_utf8(t->state, sizeof(t->state), st ? st : "NULL");
     const char *ts = json_str(it, "transformedState");
     copy_utf8(t->display, sizeof(t->display), ts ? ts : t->state);
+    if (!ts) {
+        // The item list has no displayState: show a state option's label as openHAB's
+        // SSE updates will ("SuspendedEVSE" -> "Waiting").
+        const cJSON *so;
+        cJSON_ArrayForEach(so, cJSON_GetObjectItemCaseSensitive(sd, "options")) {
+            const char *v = json_str(so, "value"), *l = json_str(so, "label");
+            if (v && l && l[0] && !strcmp(v, t->state)) {
+                copy_utf8(t->display, sizeof(t->display), l);
+                break;
+            }
+        }
+    }
 
     char base[WP_TYPE_MAX + 1], gbase[WP_TYPE_MAX + 1];
     base_type(base, sizeof(base), t->type);
     base_type(gbase, sizeof(gbase), t->group_type);
 
+    // Select options: the command options, else the state options (FSD §3.1).
+    const cJSON *opts = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(it, "commandDescription"), "commandOptions");
+    const char *vkey = "command";
+    if (cJSON_GetArraySize(opts) == 0) {
+        opts = cJSON_GetObjectItemCaseSensitive(sd, "options");
+        vkey = "value";
+    }
+    const cJSON *o;
+    cJSON_ArrayForEach(o, opts) {
+        const char *v = json_str(o, vkey), *l = json_str(o, "label");
+        if (!v || !v[0] || strlen(v) > WP_OPT_VALUE_MAX) continue;   // a cut command would be wrong
+        if (t->nopts >= WP_OPT_MAX) {
+            t->nopts = -1;   // too many to show as buttons
+            break;
+        }
+        wp_option_t *op = &t->opts[t->nopts++];
+        copy_utf8(op->value, sizeof(op->value), v);
+        copy_utf8(op->label, sizeof(op->label), l && l[0] ? l : v);
+    }
+    if (t->nopts < 0) t->nopts = 0;
+
     t->read_only = json_true(sd, "readOnly") || !strcmp(base, "Contact");
     if (!kind_from_override(json_str(md, "value"), &t->kind)) {
-        t->kind = default_kind(base, gbase, tags);
+        t->kind = default_kind(base, gbase, tags, t->nopts);
+    }
+    if (t->kind == WP_TILE_SELECT && t->nopts < 2) {
+        t->kind = WP_TILE_VALUE;   // nothing to choose from
     }
     if (t->read_only && t->kind != WP_TILE_VALUE) {
         t->kind = WP_TILE_VALUE;   // REQ-TILE-2: never a control for a read-only item
     }
+    if (t->kind != WP_TILE_SELECT) t->nopts = 0;
+    float span = json_num(cfg, "span");
+    t->span = span >= 2 ? (int)span : 1;
 
     bool lightable = t->kind == WP_TILE_SWITCH || t->kind == WP_TILE_DIMMER || t->kind == WP_TILE_COLOR;
     // Groups count only when tagged Light themselves: an untagged whole-house group such
@@ -261,6 +304,7 @@ int wp_model_parse_rules(const char *json, wp_tile_t *out, int max, bool *trunca
         strcpy(t->type, "Rule");
         t->kind = WP_TILE_SCENE;
         t->is_rule = true;
+        t->span = 1;
         strcpy(t->state, "-");
         strcpy(t->display, "");
     }

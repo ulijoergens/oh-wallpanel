@@ -443,6 +443,12 @@ static esp_err_t api_reboot(httpd_req_t *req)
 // ---------------------------------------------------------------- server
 
 static int s_handlers;
+static httpd_handle_t s_srv;
+
+void *webui_handle(void)
+{
+    return s_srv;
+}
 
 void webui_register(httpd_handle_t srv, const httpd_uri_t *uri)
 {
@@ -495,6 +501,7 @@ esp_err_t webui_start(void)
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         webui_register(srv, &uris[i]);
     }
+    s_srv = srv;
     webui_register_crash(srv);
     webui_register_ota(srv);
     httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, not_found);

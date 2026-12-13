@@ -47,6 +47,11 @@ typedef struct {
     char name[WP_ITEM_NAME_MAX + 1];
     float min, max, step;
     lv_obj_t *obj, *icon, *label, *value, *slider;
+    int span;                            // width in grid columns
+    int nopts;                           // select tiles
+    wp_option_t opts[WP_OPT_MAX];
+    lv_obj_t *opt_btn[WP_OPT_MAX];
+    int shown_opt;                       // highlighted option, -2 = never drawn
 
     char state[WP_STATE_MAX + 1];        // latest from the model
     char display[WP_STATE_MAX + 1];
@@ -226,6 +231,17 @@ static void on_roller_btn(lv_event_t *e)
     send(u, cmd, false);   // a moving shutter may not report a new position at once
 }
 
+static void on_select_btn(lv_event_t *e)
+{
+    tile_ui_t *u = lv_event_get_user_data(e);
+    int i = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target_obj(e));
+    if (i < 0 || i >= u->nopts) return;
+    if (!strcmp(u->state, u->opts[i].value)) return;   // already active: no state change to wait for
+    u->has_target = true;
+    u->target = i;
+    send(u, u->opts[i].value, true);
+}
+
 static void on_setpoint_btn(lv_event_t *e)
 {
     tile_ui_t *u = lv_event_get_user_data(e);
@@ -305,7 +321,7 @@ static lv_obj_t *mk_tile(lv_obj_t *page, tile_ui_t *u, bool clickable, const geo
 {
     lv_obj_t *o = lv_obj_create(page);
     lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, g->w, g->h);
+    lv_obj_set_size(o, g->w * u->span + GAP * (u->span - 1), g->h);
     lv_obj_set_style_radius(o, 14, 0);
     lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(o, lv_color_hex(COL_TILE), 0);
@@ -334,6 +350,9 @@ static void build_tile(lv_obj_t *page, tile_ui_t *u, const wp_tile_t *t, const g
     u->min = t->min;
     u->max = t->max;
     u->step = t->step > 0 ? t->step : 0.5f;
+    u->nopts = t->nopts;
+    memcpy(u->opts, t->opts, sizeof(u->opts));
+    u->shown_opt = -2;
     strlcpy(u->name, t->name, sizeof(u->name));
     strlcpy(u->state, t->state, sizeof(u->state));
     strlcpy(u->display, t->display, sizeof(u->display));
@@ -342,10 +361,11 @@ static void build_tile(lv_obj_t *page, tile_ui_t *u, const wp_tile_t *t, const g
                      t->kind == WP_TILE_SCENE;
     lv_obj_t *o = mk_tile(page, u, clickable, g);
     const char *sym = icon_for(t, false);
+    int inner_w = g->w * u->span + GAP * (u->span - 1) - 2 * g->pad;
 
     u->label = mk_label(o, g->text, COL_TEXT);
     lv_label_set_text(u->label, t->label);
-    lv_obj_set_width(u->label, g->w - 2 * g->pad);
+    lv_obj_set_width(u->label, inner_w);
     lv_label_set_long_mode(u->label, LV_LABEL_LONG_MODE_DOTS);
     lv_label_set_max_lines(u->label, 2);   // longer labels end in "..."
 
@@ -406,6 +426,35 @@ static void build_tile(lv_obj_t *page, tile_ui_t *u, const wp_tile_t *t, const g
         }
         break;
     }
+    case WP_TILE_SELECT: {
+        // FSD §3.1: one button per option; up to 2 per row, 4 in one row on a wide tile.
+        lv_obj_set_style_text_color(u->label, lv_color_hex(COL_MUTED), 0);
+        lv_label_set_max_lines(u->label, 1);
+        lv_obj_align(u->label, LV_ALIGN_TOP_LEFT, 0, 0);
+        int cols = u->nopts <= 2 ? u->nopts : (u->nopts <= 4 && u->span >= 3 ? u->nopts : 2);
+        int rows = (u->nopts + cols - 1) / cols;
+        int gap = 8;
+        int top = lv_font_get_line_height(g->text) + 8;
+        int bw = (inner_w - (cols - 1) * gap) / cols;
+        int bh = (g->h - 2 * g->pad - top - (rows - 1) * gap) / rows;
+        if (bh > 64) bh = 64;
+        const lv_font_t *f = bw >= 150 ? g->text : &lv_font_montserrat_16;
+        for (int i = 0; i < u->nopts; i++) {
+            lv_obj_t *b = mk_button(o, u->opts[i].label, bw, bh, f);
+            lv_obj_t *bl = lv_obj_get_child(b, 0);
+            lv_obj_set_width(bl, bw - 8);
+            lv_obj_set_style_text_align(bl, LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_long_mode(bl, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_center(bl);
+            lv_obj_align(b, LV_ALIGN_BOTTOM_LEFT, (i % cols) * (bw + gap),
+                         -((rows - 1 - i / cols) * (bh + gap)));
+            lv_obj_set_user_data(b, (void *)(intptr_t)i);
+            lv_obj_add_event_cb(b, on_select_btn, LV_EVENT_CLICKED, u);
+            u->opt_btn[i] = b;
+        }
+        if (u->icon) lv_obj_set_hidden(u->icon, true);
+        break;
+    }
     case WP_TILE_SCENE:
         lv_obj_set_style_bg_color(o, lv_color_hex(COL_SCENE), 0);
         lv_obj_set_style_text_color(u->icon, lv_color_hex(COL_ACCENT), 0);
@@ -427,6 +476,7 @@ static void build_all_off(lv_obj_t *page, tile_ui_t *u, int screen, const geom_t
 {
     memset(u, 0, sizeof(*u));
     u->type = U_ALL_OFF;
+    u->span = 1;
     u->screen = screen;
     u->index = -1;
     u->shown_look = -1;
@@ -533,7 +583,8 @@ static void rebuild(void)
     int area_h = SCR_H - BAR_H - (m->screen_count > 1 ? TAB_H : 0);
     for (int si = 0; si < m->screen_count; si++) {
         const wp_oh_screen_t *s = &m->screens[si];
-        int n = s->count + (s->lights >= 2 ? 1 : 0);
+        int n = s->lights >= 2 ? 1 : 0;   // grid cells: wide tiles take several
+        for (int ti = 0; ti < s->count; ti++) n += s->tiles[ti].span > 1 ? s->tiles[ti].span : 1;
         geom_t g = compact ? compact_geom(n, SCR_W, area_h) : normal_geom();
         if (!strcmp(s->tag, active_tag)) active = si;
         lv_obj_t *page = lv_tabview_add_tab(s_tv, s->title);
@@ -552,6 +603,7 @@ static void rebuild(void)
             u->index = ti;
             u->shown_look = -1;
             u->shown_slider = -2;
+            u->span = s->tiles[ti].span < 1 ? 1 : s->tiles[ti].span > TILE_COLS ? TILE_COLS : s->tiles[ti].span;
             build_tile(page, u, &s->tiles[ti], &g);
         }
         if (s->count == 0) {
@@ -628,6 +680,7 @@ static void render_tile(tile_ui_t *u, int64_t now)
         break;
     }
     case WP_TILE_SCENE:
+    case WP_TILE_SELECT:
         text[0] = '\0';
         break;
     default:
@@ -646,6 +699,20 @@ static void render_tile(tile_ui_t *u, int64_t now)
         if (p != u->shown_slider) {
             u->shown_slider = p;
             lv_slider_set_value(u->slider, p, LV_ANIM_OFF);
+        }
+    }
+
+    if (u->kind == WP_TILE_SELECT) {
+        int sel = -1;
+        if (u->pending && u->has_target) sel = (int)u->target;
+        else for (int i = 0; i < u->nopts; i++) if (!strcmp(u->state, u->opts[i].value)) sel = i;
+        if (sel != u->shown_opt) {
+            u->shown_opt = sel;
+            for (int i = 0; i < u->nopts; i++) {
+                bool a = i == sel;
+                lv_obj_set_style_bg_color(u->opt_btn[i], lv_color_hex(a ? COL_ON : COL_TILE_PR), 0);
+                lv_obj_set_style_text_color(lv_obj_get_child(u->opt_btn[i], 0), lv_color_hex(a ? COL_TEXT : COL_MUTED), 0);
+            }
         }
     }
 
