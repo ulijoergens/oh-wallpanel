@@ -26,6 +26,15 @@
 #define BOARD_LCD_SPI       1
 #define BOARD_ROUND         1
 #define BOARD_HAS_FRAMEBUFFER 0
+#elif CONFIG_WP_BOARD_WAVESHARE_7B
+// Waveshare ESP32-S3-Touch-LCD-7B: 16-bit RGB panel streamed from a PSRAM frame buffer,
+// GT911 touch, backlight (dimmable), resets and panel power on a CH32V003 I/O expander.
+#define BOARD_NAME          "Waveshare ESP32-S3-Touch-LCD-7B"
+#define LCD_H_RES           1024
+#define LCD_V_RES           600
+#define BOARD_LCD_RGB       1
+#define BOARD_HAS_FRAMEBUFFER 1
+#define RGB_BOUNCE_BUFFER_SIZE (LCD_H_RES * CONFIG_LCD_RGB_BOUNCE_BUFFER_HEIGHT)
 #else
 // Waveshare ESP32-S3-Touch-LCD-4.3: 16-bit RGB panel streamed from a PSRAM frame buffer,
 // GT911 touch, backlight and resets on a CH422G I/O expander.
@@ -49,6 +58,11 @@ esp_err_t board_display_init(esp_lcd_panel_handle_t *ret_panel, esp_lcd_touch_ha
 // ramp_ms. Call with the LVGL lock held: on the Waveshare board the I/O expander shares
 // the I2C bus with the touch controller, which the LVGL task polls.
 esp_err_t board_backlight(bool on, uint32_t ramp_ms);
+
+#if CONFIG_WP_BOARD_WAVESHARE_7B
+// Developer aid (console 'exp'): writes one register of the CH32V003 I/O expander.
+esp_err_t board_expander_write(uint8_t reg, uint8_t val);
+#endif
 
 // The frame buffer the panel shows (boards with BOARD_HAS_FRAMEBUFFER only).
 esp_err_t board_framebuffer(esp_lcd_panel_handle_t panel, void **fb);

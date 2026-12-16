@@ -1,4 +1,4 @@
-# ESP32-S3 boards (waveshare43, wt32sc01plus): chip, caches and PSRAM. Listed by
+# ESP32-S3 boards (waveshare43, waveshare7b, wt32sc01plus): chip, caches and PSRAM. Listed by
 # CMakeLists.txt between sdkconfig.defaults and boards/<board>.defaults.
 CONFIG_IDF_TARGET="esp32s3"
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

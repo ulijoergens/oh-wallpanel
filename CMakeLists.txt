@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 
-# Panel board: waveshare43 (default), wt32sc01plus or esp32-2424s012. One build directory
-# per board:
+# Panel board: waveshare43 (default), waveshare7b, wt32sc01plus or esp32-2424s012. One build
+# directory per board:
 #   idf.py build                                                  (Waveshare, build/, sdkconfig)
+#   idf.py -B build-waveshare7b -D WP_BOARD=waveshare7b build         (sdkconfig.waveshare7b)
 #   idf.py -B build-wt32sc01plus -D WP_BOARD=wt32sc01plus build       (sdkconfig.wt32sc01plus)
 #   idf.py -B build-esp32-2424s012 -D WP_BOARD=esp32-2424s012 build   (sdkconfig.esp32-2424s012)
 set(WP_BOARD "waveshare43" CACHE STRING "Panel board (boards/<name>.defaults)")

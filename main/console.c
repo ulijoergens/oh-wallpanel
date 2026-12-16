@@ -16,6 +16,10 @@
 #include "esp_app_desc.h"
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#if CONFIG_ESP_CONSOLE_UART
+#include "driver/uart.h"
+#include "driver/uart_vfs.h"
+#endif
 #include "esp_console.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -31,6 +35,8 @@
 #include "wp_log.h"
 #include "wp_oh.h"
 #include "ui.h"
+#include "bsp/board.h"
+#include "bsp/lvgl_port.h"
 #include "wifi_mgr.h"
 
 static int cmd_status(int argc, char **argv)
@@ -307,7 +313,7 @@ static int cmd_factory_reset(int argc, char **argv)
     return cmd_reboot(argc, argv);
 }
 
-// Line reader on the USB-Serial/JTAG port. IDF's esp_console REPL is not used: its
+// Line reader on the USB-Serial/JTAG port (or the UART console on boards with a USB-UART bridge). IDF's esp_console REPL is not used: its
 // terminal probe (linenoiseProbe) crashed or hung the panel at start-up with this console
 // (NULL load in IDF 6.1, 2026-11-22). No line editing; backspace works.
 static void console_task(void *arg)
@@ -318,7 +324,11 @@ static void console_task(void *arg)
     fflush(stdout);
     for (;;) {
         uint8_t c;
+#if CONFIG_ESP_CONSOLE_UART
+        if (uart_read_bytes(CONFIG_ESP_CONSOLE_UART_NUM, &c, 1, portMAX_DELAY) != 1) {
+#else
         if (usb_serial_jtag_read_bytes(&c, 1, portMAX_DELAY) != 1) {
+#endif
             continue;
         }
         if (c == '\r' || c == '\n') {
@@ -511,11 +521,33 @@ static int cmd_reload(int argc, char **argv)
     return 0;
 }
 
+#if CONFIG_WP_BOARD_WAVESHARE_7B
+static int cmd_exp(int argc, char **argv)
+{
+    if (argc != 3) {
+        printf("usage: exp <reg> <value>  (0x02 direction, 0x03 outputs, 0x05 PWM)\n");
+        return 1;
+    }
+    uint8_t reg = (uint8_t)strtol(argv[1], NULL, 0), val = (uint8_t)strtol(argv[2], NULL, 0);
+    if (!lvgl_port_lock(1000)) return 1;   // the expander shares the I2C bus with the touch controller
+    esp_err_t err = board_expander_write(reg, val);
+    lvgl_port_unlock();
+    printf("exp 0x%02x = 0x%02x: %s\n", reg, val, esp_err_to_name(err));
+    return err == ESP_OK ? 0 : 1;
+}
+#endif
+
 void console_start(void)
 {
+#if CONFIG_ESP_CONSOLE_UART
+    // Boards whose console is a USB-UART bridge (Waveshare 7B: CH343 on UART0)
+    ESP_ERROR_CHECK(uart_driver_install(CONFIG_ESP_CONSOLE_UART_NUM, 512, 1024, 0, NULL, 0));
+    uart_vfs_dev_use_driver(CONFIG_ESP_CONSOLE_UART_NUM);
+#else
     usb_serial_jtag_driver_config_t uc = {.rx_buffer_size = 512, .tx_buffer_size = 1024};
     ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&uc));
     usb_serial_jtag_vfs_use_driver();   // stdout now goes through the driver (no busy-waiting)
+#endif
     esp_console_config_t cc = ESP_CONSOLE_CONFIG_DEFAULT();
     cc.max_cmdline_length = 256;
     ESP_ERROR_CHECK(esp_console_init(&cc));
@@ -539,6 +571,9 @@ void console_start(void)
         {.command = "gt911", .help = "Dump the touch controller configuration (developer aid)", .func = cmd_gt911},
         {.command = "txpower", .help = "txpower [quarter-dBm]: show or set the WiFi TX power (developer aid, not saved)", .func = cmd_txpower},
         {.command = "screen", .help = "screen on|off: switch the backlight (developer aid)", .func = cmd_screen},
+#if CONFIG_WP_BOARD_WAVESHARE_7B
+        {.command = "exp", .help = "exp <reg> <value>: write an I/O expander register (developer aid)", .func = cmd_exp},
+#endif
         {.command = "reload", .help = "Reload the screens from openHAB now", .func = cmd_reload},
         {.command = "reboot", .help = "Restart the device", .func = cmd_reboot},
         {.command = "crash-test", .help = "crash-test abort|intwdt: crash on purpose to test crash reports", .func = cmd_crash_test},

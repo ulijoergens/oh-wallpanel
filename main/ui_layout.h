@@ -26,6 +26,24 @@
 #define BAR_SIDE     0
 #define FONT_TEXT    (&lv_font_montserrat_16)
 #define FONT_BIG     (&lv_font_montserrat_20)
+#elif LCD_H_RES >= 1024
+// 1024x600: 5 x 2 tiles of 194 x 233
+#define BAR_H        44
+#define TAB_H        60
+#define GAP          10
+#define TILE_COLS    5
+#define TILE_H       ((SCR_H - BAR_H - TAB_H - 3 * GAP) / 2)
+#define TILE_PAD     14
+#define BTN_H        48
+#define ROLLER_BTN_W 52
+#define SETPT_BTN_W  76
+#define MARGIN       48
+#define QR_PX        320
+#define STATUS_GAP   32
+#define ICON_GAP     40
+#define BAR_SIDE     110
+#define FONT_TEXT    (&lv_font_montserrat_20)
+#define FONT_BIG     (&lv_font_montserrat_28)
 #elif LCD_H_RES >= 800
 // 800x480: 4 x 2 tiles of 190 x 176
 #define BAR_H        40

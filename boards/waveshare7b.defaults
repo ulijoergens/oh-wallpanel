@@ -1,0 +1,18 @@
+# Waveshare ESP32-S3-Touch-LCD-7B: 16 MB flash, 8 MB octal PSRAM, 1024x600 RGB panel
+CONFIG_WP_BOARD_WAVESHARE_7B=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_SPIRAM_MODE_OCT=y
+
+# Console on the "UART" USB-C port (CH343 bridge, board switch on UART1). The native USB
+# port works too once it is passed through; then switch back to USB_SERIAL_JTAG.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG is not set
+
+# RGB LCD as on the 4.3" (REQ-HW-1): bounce buffers, restart in VSYNC, ISR not IRAM-safe.
+# 15 lines: the frame (600 lines) must be a multiple of the bounce buffer.
+CONFIG_LCD_RGB_BOUNCE_BUFFER_MODE=y
+CONFIG_LCD_RGB_BOUNCE_BUFFER_HEIGHT=15
+CONFIG_LCD_RGB_RESTART_IN_VSYNC=y
+
+# LVGL draw buffers: 2 x 1024 x 8 x 2 bytes of internal RAM
+CONFIG_LVGL_PORT_BUF_HEIGHT=8

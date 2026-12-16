@@ -11,7 +11,7 @@ jobs:
     container: espressif/idf:v6.1
     strategy:
       matrix:
-        board: [waveshare43, wt32sc01plus, esp32-2424s012]
+        board: [waveshare43, waveshare7b, wt32sc01plus, esp32-2424s012]
     steps:
       - uses: actions/checkout@v5
 

@@ -1,8 +1,24 @@
 # Port plan: Waveshare ESP32-S3-Touch-LCD-7B
 
-Status: board ordered (2026-12-13), not yet on the bench. This note is the starting point for the port.
+Status: board on the bench since 2026-12-16. Factory firmware backed up and verified. Facts below are now confirmed from the board, the schematic net names and the ESPHome driver.
 
-## Board facts (from the Waveshare wiki, to be checked against the schematic)
+## Confirmed on the bench (2026-12-16)
+
+- Chip: ESP32-S3 (QFN56) rev v0.2, 16 MB quad flash (manufacturer 0x46, device 0x4018), 8 MB embedded octal PSRAM, MAC 28:84:85:af:bf:24.
+- Factory firmware: Waveshare demo, ESP-IDF v5.4-dev, one 8 MB `factory` app (nvs 0x9000, phy_init 0xF000, factory 0x10000). Backup: `oh-wallpanel-backup/7b-factory-16MB.bin`, sha256 75b82508868ea36c818f31d0884d4a06e9383c61cfe4bd91eaa0d128891b0ae0, verified against the chip. Restore: `esptool write-flash 0 7b-factory-16MB.bin`.
+- **Console/flashing over the "UART" USB-C (CH343, 1a86:55d3) only works with the board's UART selector switch on `UART1`.** On `UART2` the port is silent (no ROM output, no auto-reset). With `UART1` the auto-download circuit works (esptool connects without buttons). Reading flash at 921600 baud gave corrupt data; 460800 works.
+- I/O expander at 0x24 is a **CH32V003 MCU with Waveshare firmware** (schematic nets EXIO0-7, EXIO-PWM, EXIO-ADC, EXIO-RESET, SWDIO). Not a CH422G: `wp_board`'s CH422G code does not apply. Protocol (ESPHome `waveshare_io_ch32v003`, Waveshare `io_extension.c`), all single-byte register writes:
+  - `0x02` direction mask (1 = output); init writes `0xFF`.
+  - `0x03` output byte (whole mask written every time; Waveshare keeps a shadow `Last_io_value`, init `0xFF`).
+  - `0x04` input byte (read 1).
+  - `0x05` backlight PWM 0-255. **Inverted** on the 7B; safe range 1..247 (Waveshare caps at 97 %). Gated by EXIO2 (DISP).
+  - `0x06` ADC, 16-bit little endian, 10-bit value; volts = raw × 9.9 / 1023 (battery).
+  - `0x07` RTC interrupt flags (ESPHome only).
+  - Pins: EXIO1 TP_RST, EXIO2 DISP (backlight enable), EXIO3 LCD_RST, EXIO4 SD_CS, EXIO5 USB_SEL (0 = USB, 1 = CAN: keep 0), EXIO6 LCD_VDD_EN.
+- Display timing (working ESPHome configs): 1024×600 RGB565, PCLK 30 MHz (50 MHz crashes the panel), **PCLK inverted**, HSYNC pulse 162 / back porch 152 / front porch 48, VSYNC pulse 45 / back porch 13 / front porch 3. DE 5, HSYNC 46, VSYNC 3, PCLK 7. R3-R7 = 1, 2, 42, 41, 40; G2-G7 = 39, 0, 45, 48, 47, 21; B3-B7 = 14, 38, 18, 17, 10. PSRAM octal 80 MHz (120 MHz reported to crash).
+- Touch: GT911 on I2C SDA 8 / SCL 9, INT GPIO4, reset via EXIO1, address 0x5D. GPIO6 drives a buzzer (ledc).
+
+## Board facts (from the Waveshare wiki, before the bench)
 
 - ESP32-S3-WROOM-1-N16R8: 16 MB flash, 8 MB octal PSRAM.
 - 7" IPS, **1024×600**, 16-bit RGB parallel (wiki pin table):

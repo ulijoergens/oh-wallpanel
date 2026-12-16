@@ -692,7 +692,7 @@ static esp_err_t gt911_read(uint16_t reg, uint8_t *buf, int len)
 
 void ui_dump_gt911(void)
 {
-#if !CONFIG_WP_BOARD_WAVESHARE_43
+#if !(CONFIG_WP_BOARD_WAVESHARE_43 || CONFIG_WP_BOARD_WAVESHARE_7B)
     printf("this board has no GT911\n");
     return;
 #endif
