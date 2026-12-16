@@ -11,6 +11,7 @@
 #include "nvs_flash.h"
 
 #include "console.h"
+#include "heap_watch.h"
 #include "time_sync.h"
 #include "ui.h"
 #include "webui.h"
@@ -68,6 +69,7 @@ void app_main(void)
 
     init_nvs();
     wp_log_persist_start();
+    heap_watch_start();
     wp_crash_init();
     ESP_ERROR_CHECK(wp_config_init());
     ESP_ERROR_CHECK(esp_netif_init());
