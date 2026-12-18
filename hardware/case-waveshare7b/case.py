@@ -5,23 +5,25 @@ the table, the screen rising TILT deg towards the back. No bezel over the glass.
 
 Two parts, printable without supports:
   shell.stl       vertical walls under the glass outline (the glass overhangs them by INSET), a
-                  narrow lip under the glass border for a foam / VHB strip, four corner columns
-                  for the base plate screws. The rear wall has two flexible tongues over the BOOT
+                  narrow lip under the glass border for a foam / VHB strip, standing on the base
+                  plate (nothing starts in mid-air: the first version's corner columns did, and
+                  printed as "wool"). The rear wall has two flexible tongues over the BOOT
                   and RESET buttons (a nub on the inside of each tongue presses the side-actuated
                   button at the top edge of the PCB), vent slots and the cable notch. Print base
                   down, as exported (open at the bottom and the top).
-  base_plate.stl  closes the shell from below. Four tilted tubes reach up to the panel's four M3
-                  tabs: short screws from below pull the panel onto the shell's rim. Print flat,
-                  as exported (tubes up).
+  base_plate.stl  the full footprint; the shell stands on it, a low ridge inside the walls locates
+                  it. Four tilted tubes reach up to the panel's four M3 tabs: screws from below
+                  pull plate and panel together and clamp the shell between them (glass border
+                  on the lip). Print flat, as exported (tubes up).
 
 The USB-C plug is 90 deg angled towards the back of the board ("up/down angle"): it sits beside the
 PCB under the glass overhang, the cable drops into the case and leaves through the rear notch.
 
 Assembly: plug the cable into the "USB" (or "UART") port, cable pointing away from the glass.
 Lay the panel face down on a soft cloth, put the shell on it rim first (optional: 1 mm foam or
-VHB strip on the lip), cable through the rear notch. Drop the base plate in, screw the panel's
-tabs to the tubes (4 x M3x6 from below, through the tubes), then the plate to the shell
-(4 x M3x8 pan head for plastic). Rubber feet under the plate.
+VHB strip on the lip), cable through the rear notch. Put the base plate on (its ridge goes inside
+the walls) and screw it to the panel's tabs: 4 x M3x6 from below, through the tubes. That clamps
+the shell between plate and glass. Rubber feet under the plate.
 
 Coordinates: panel coordinates: front view x to the right, y up (towards the BOOT/RESET edge),
 z out of the glass, z = 0 on the glass front, origin at the centre of the active area. Desk:
@@ -41,8 +43,8 @@ from step_export import write_step
 # ---------------------------------------------------------------- the board (drawing + STEP model)
 GLASS_X0, GLASS_X1 = -96.48, 96.48          # touch glass 192.96 x 110.76
 GLASS_Y0, GLASS_Y1 = -56.40, 54.36
-GLASS_R = 2.0                               # glass corner radius: NOT on the drawing; the shell's
-                                            # outline uses it, so the glass covers any real corner
+GLASS_R = 7.88                              # glass corner radius (STEP model: the straight edges
+                                            # end 7.88 mm before the corners)
 GLASS_T = 1.1                               # glass + touch layer
 LCD = (-81.05, -51.18, 84.35, 46.42)        # display module + metal frame behind the glass
 LCD_BACK = -6.0                             # its back (ribs)
@@ -53,7 +55,10 @@ PCB = (-55.09, -26.79, 50.93, 46.22)        # x0 y0 x1 y1
 PCB_BACK = -10.1
 PARTS_BACK = -13.7                          # low parts on the PCB back (USB-C, module, buttons)
 HEADERS = (45.40, -23.91, 50.42, 22.95, -18.4)   # HY2.0 sockets: the deepest parts
-TP_FPC = (-4.94, -52.89, 13.06, -12.24, -11.45)  # touch flex, round the bottom edge of the module
+TP_FPC = [                                  # touch flex (STEP): round the module's bottom edge,
+    (-4.94, -52.89, 13.06, -50.0, -7.55),   #   flat along its back, then (narrow) down to the
+    (-4.94, -52.0, 13.06, -18.0, -7.6),     #   PCB connector: x0 y0 x1 y1 back-z
+    (2.31, -20.0, 5.81, -12.24, -11.45)]
 BUTTONS = {"boot": 4.12, "reset": -6.98}    # actuator centres x (side-actuated, pressed towards -y)
 BTN_Y, BTN_Z = 46.87, -11.93                # actuator tip, centre depth
 BTN_BODY = (-10.03, 41.87, 7.17, 46.87)
@@ -68,18 +73,23 @@ CABLE_D = 4.5
 
 # ---------------------------------------------------------------- case
 TILT = 15.0
-INSET = 0.5                  # glass overhangs the shell by this much
+INSET = 1.5                  # the walls start this far inside the glass edge, under the glass
+TAPER = 2.0                  # ... and lean inwards by this much down to their foot (front, sides)
+TAPER_REAR = 0.0             # rear wall: vertical (the buttons sit only ~2 mm inside it)
+RIDGE_LEAN = 0.5             # extra room for the ridge: the walls lean in over its height
+PLATE_INSET = 0.4            # base plate edge inside the walls' foot
 TAPE = 0.5                   # glass back <-> rim (foam / VHB strip)
 WALL = 2.4
-LIP = 3.0                    # rim lip inwards under the glass border (45 deg below it)
+LIP = 3.0                    # rim lip inwards under the glass border
+LIP_RISE = 1.5               # lip steps: depth (along the panel normal) per inward step; 1.5 keeps
+                             # them <= 45 deg on the printer even on the rear wall (tilted 15 deg)
 KEEP = 0.6                   # clearance shell <-> board
 PLATE_T = 3.0
 FLOOR_CLEAR = 1.5            # deepest board part above the base plate
-FIT = 0.3                    # base plate in the shell
-COL_D = 8.0                  # shell corner columns
-COL_INSET = 4.6              # column centre from the inside of the walls
-PILOT_D, CLEAR_D, HEAD_D = 2.5, 3.4, 6.2
-PLATE_SCREW = 8.0            # M3x8: 3 plate + 5 in the column
+FIT = 0.3                    # shell walls around the plate's locating ridge
+RIDGE_W, RIDGE_H = 1.6, 2.0  # locating ridge on the plate, inside the shell walls
+CLEAR_D = 3.4
+TUBE_GAP = 0.3               # tube top below the tab: the screws pull the panel down onto the rim
 TUBE_D = 8.0                 # tubes to the tabs
 TUBE_BORE = 6.4              # screwdriver / head bore
 LEDGE = 2.5                  # tube wall the tab screw passes (M3x6: 2.5 + ~3 in the tab)
@@ -128,8 +138,9 @@ def rrect(x0, y0, x1, y1, r):
 # ---------------------------------------------------------------- board dummy (panel coordinates)
 def board_dummy(m=0.0):
     """The panel; m enlarges every box (keep-out for the shell)."""
-    b = Manifold.extrude(rrect(GLASS_X0 - m, GLASS_Y0 - m, GLASS_X1 + m, GLASS_Y1 + m, GLASS_R), GLASS_T + 2 * m)
-    b = b.translate([0, 0, -GLASS_T - m])
+    # glass: keep-out only round its edge and in front (the rim sits TAPE below its back)
+    b = Manifold.extrude(rrect(GLASS_X0 - m, GLASS_Y0 - m, GLASS_X1 + m, GLASS_Y1 + m, GLASS_R + m), GLASS_T + m)
+    b = b.translate([0, 0, -GLASS_T])
     x0, y0, x1, y1 = LCD
     b += box(x0 - m, y0 - m, LCD_BACK - m, x1 + m, y1 + m, -GLASS_T + 0.01)
     for x, y in TABS:
@@ -142,10 +153,11 @@ def board_dummy(m=0.0):
     b += box(x0 + 1 - m, y0 + 1 - m, PARTS_BACK - m, x1 - 1 + m, y1 - 1 + m, PCB_BACK + 0.01)
     x0, y0, x1, y1, z = HEADERS
     b += box(x0 - m, y0 - m, z - m, x1 + m, y1 + m, PCB_BACK + 0.01)
-    x0, y0, x1, y1, z = TP_FPC
-    b += box(x0 - m, y0 - m, z - m, x1 + m, y1 + m, -GLASS_T + 0.01)
+    for x0, y0, x1, y1, z in TP_FPC:
+        b += box(x0 - m, y0 - m, z - m, x1 + m, y1 + m, -GLASS_T + 0.01)
     x0, y0, x1, y1 = BTN_BODY
-    b += box(x0 - m, y0 - m, PARTS_BACK - m, x1 + m, y1 + m, PCB_BACK + 0.01)
+    mb = min(m, 0.2)                    # the rear wall is 0.7 mm behind the actuators: small margin
+    b += box(x0 - mb, y0 - mb, PARTS_BACK - mb, x1 + mb, y1 + mb, PCB_BACK + 0.01)
     return b
 
 
@@ -174,65 +186,74 @@ def outline(off, h0):
     return CrossSection(pts)
 
 
+def foot(off, h0):
+    """Outline at the foot of the walls (z = PLATE_T): TAPER (rear: TAPER_REAR) further inside."""
+    x0, y0, x1, y1 = outline(0, h0).bounds()
+    return rrect(x0 + TAPER + off, y0 + TAPER + off, x1 - TAPER - off, y1 - TAPER_REAR - off,
+                 max(GLASS_R - INSET - off, 0.5))
+
+
+def solid(off, h0, grow=0.0):
+    """Tapered body inside the wall surface `off` (0 = outside of the walls, WALL = inside):
+    from the outline under the glass (rim plane) down to the foot outline at z = PLATE_T.
+    grow extends it beyond both ends (for cutting)."""
+    i = INSET + off
+    top = Manifold.extrude(rrect(GLASS_X0 + i, GLASS_Y0 + i, GLASS_X1 - i, GLASS_Y1 - i, max(GLASS_R - i, 0.0)), 0.01)
+    top = to_desk(top.translate([0, 0, Z_RIM - 0.005]), h0)
+    bot = Manifold.extrude(foot(off, h0), 0.01).translate([0, 0, PLATE_T])
+    body = Manifold.hull(top + bot)
+    if grow:
+        body += to_desk(Manifold.extrude(rrect(GLASS_X0 + i, GLASS_Y0 + i, GLASS_X1 - i, GLASS_Y1 - i,
+                                                max(GLASS_R - i, 0.0)), grow).translate([0, 0, Z_RIM - 0.01]), h0)
+        body += Manifold.extrude(foot(off, h0), grow).translate([0, 0, PLATE_T - grow + 0.01])
+    return body
+
+
 def below_rim(m, h0):
     big = 600.0
     above = to_desk(Manifold.cube([big, big, big]).translate([-big / 2, -big / 2, Z_RIM]), h0)
     return m - above
 
 
-def rear_wall_y():
-    """Desk Y of the rear wall's outer and inner face."""
-    yo = (GLASS_Y1 - INSET) * np.cos(T) - Z_RIM * np.sin(T)
-    yi = (GLASS_Y1 - INSET - WALL) * np.cos(T) - Z_RIM * np.sin(T)
-    return yo, yi
-
-
-def plate_screws(h0):
-    """Desk positions of the base plate screws, in the shell's corners."""
-    b = outline(WALL + COL_INSET, h0).bounds()
-    return [(x, y) for x in (b[0] + 0.5, b[2] - 0.5) for y in (b[1] + 0.5, b[3] - 0.5)]
+def rear_wall_y(h0):
+    """Desk Y range of the rear wall: (outer face at the top, inner face at the foot)."""
+    return outline(0, h0).bounds()[3], foot(WALL, h0).bounds()[3]
 
 
 def make_shell(h0):
-    top = h0 + 60
-    s = Manifold.extrude(outline(0, h0), top) - Manifold.extrude(outline(WALL, h0), top + 2).translate([0, 0, -1])
-    # lip under the glass border: rings stepping inwards at 45 deg (0.5 mm steps)
-    n = int(round(LIP / 0.5))
+    s = solid(0, h0) - solid(WALL, h0, grow=2.0)
+    # lip under the glass border: rings stepping inwards (0.25 mm steps, LIP_RISE times as deep)
+    n = int(round(LIP / 0.25))
     for k in range(1, n + 1):
-        ring = Manifold.extrude(outline(WALL - 0.01, h0), top) - \
-            Manifold.extrude(outline(WALL + LIP * k / n, h0), top + 2).translate([0, 0, -1])
-        band = to_desk(box(-300, -300, Z_RIM - LIP * (n - k + 1) / n - 0.01, 300, 300, Z_RIM + 0.01), h0)
+        ring = solid(WALL - 0.01, h0) - solid(WALL + LIP * k / n, h0, grow=2.0)
+        band = to_desk(box(-300, -300, Z_RIM - LIP_RISE * LIP * (n - k + 1) / n - 0.01, 300, 300, Z_RIM + 0.01), h0)
         s += ring ^ band
-    for x, y in plate_screws(h0):
-        s += cyl(x, y, 0, top, COL_D)
     s = below_rim(s, h0)
-    s = s - box(-400, -400, -50, 400, 400, PLATE_T)                # the plate sits inside the walls
-    s += Manifold.extrude(outline(0, h0), PLATE_T) - Manifold.extrude(outline(WALL, h0), PLATE_T + 2).translate([0, 0, -1])
-    for x, y in plate_screws(h0):
-        s -= cyl(x, y, PLATE_T - 0.01, PLATE_T + PLATE_SCREW - PLATE_T + 0.5, PILOT_D)
-    # flexible tongues + nubs over BOOT / RESET
-    y_out, y_in = rear_wall_y()
+    # flexible tongues + nubs over BOOT / RESET (the rear wall leans a little: cut through generously)
+    y_out, y_in = rear_wall_y(h0)
+    ya, yb = y_in - 2, y_out + 2
+    skin = solid(0, h0, grow=1.0) - solid(WALL - TONGUE_T, h0)        # wall material outside the tongue
+    inside = solid(WALL - TONGUE_T, h0)                               # cavity + the tongue's thickness
     for x in BUTTONS.values():
         a = desk_pt(x, BTN_Y, BTN_Z, h0)               # actuator tip
         z1 = a[2] + TONGUE_FREE
         z0 = z1 - TONGUE_LEN
         w = TONGUE_W / 2
-        s -= box(x - w - SLOT, y_in - 1, z0, x - w, y_out + 1, z1 + SLOT)         # side slots
-        s -= box(x + w, y_in - 1, z0, x + w + SLOT, y_out + 1, z1 + SLOT)
-        s -= box(x - w - SLOT, y_in - 1, z1, x + w + SLOT, y_out + 1, z1 + SLOT)  # top slot
-        s -= box(x - w, y_in + TONGUE_T, z0 + 2.0, x + w, y_out + 1, z1)          # thinned from outside
-        # nub from the tongue's inner face to the actuator (along desk Y), 45 deg underside
-        nub_y0 = a[1] + NUB_GAP
-        depth = y_in - nub_y0
-        nub = box(x - NUB_W / 2, nub_y0, a[2] - NUB_H / 2, x + NUB_W / 2, y_in + 0.01, a[2] + NUB_H / 2)
-        nub += Manifold.hull(box(x - NUB_W / 2, y_in - 0.01, a[2] - NUB_H / 2 - depth, x + NUB_W / 2, y_in + 0.01, a[2] - NUB_H / 2) +
-                             box(x - NUB_W / 2, nub_y0, a[2] - NUB_H / 2 - 0.01, x + NUB_W / 2, y_in, a[2] - NUB_H / 2))
-        s += nub
+        s -= box(x - w - SLOT, ya, z0, x - w, yb, z1 + SLOT)            # side slots
+        s -= box(x + w, ya, z0, x + w + SLOT, yb, z1 + SLOT)
+        s -= box(x - w - SLOT, ya, z1, x + w + SLOT, yb, z1 + SLOT)     # top slot
+        s -= box(x - w, ya, z0 + 2.0, x + w, yb, z1) ^ skin             # thinned from outside
+        # nub from the actuator to the tongue's inner face (along desk Y), 45 deg underside
+        y0 = a[1] + NUB_GAP
+        nub = box(x - NUB_W / 2, y0, a[2] - NUB_H / 2, x + NUB_W / 2, y0 + 10, a[2] + NUB_H / 2)
+        nub += Manifold.hull(box(x - NUB_W / 2, y0, a[2] - NUB_H / 2 - 0.01, x + NUB_W / 2, y0 + 0.01, a[2] - NUB_H / 2) +
+                             box(x - NUB_W / 2, y0 + 10, a[2] - NUB_H / 2 - 10, x + NUB_W / 2, y0 + 10.01, a[2] - NUB_H / 2))
+        s += nub ^ inside
     # cable notch in the rear wall (open at the bottom), vent slots in the rear wall
     cx, cw, ch = NOTCH
-    s -= box(cx - cw / 2, y_in - 1, -1, cx + cw / 2, y_out + 1, PLATE_T + ch)
+    s -= box(cx - cw / 2, ya, PLATE_T - 1, cx + cw / 2, yb, PLATE_T + ch)
     for x in VENT_X:
-        s -= box(x - VENT_W / 2, y_in - 1, PLATE_T + 4, x + VENT_W / 2, y_out + 1, PLATE_T + 4 + VENT_H)
+        s -= box(x - VENT_W / 2, ya, PLATE_T + 4, x + VENT_W / 2, yb, PLATE_T + 4 + VENT_H)
     s -= to_desk(board_dummy(KEEP), h0)
     return s
 
@@ -245,18 +266,21 @@ def tube_axis(x, y, t0, t1, d, h0):
 
 
 def make_plate(h0):
-    p = Manifold.extrude(outline(WALL + FIT, h0), PLATE_T)
+    # the shell's walls stand on it; it ends PLATE_INSET inside their foot (never sticks out);
+    # a ridge inside the walls locates the shell
+    p = Manifold.extrude(foot(0, h0).offset(-PLATE_INSET, JoinType.Round, 2.0, SEG), PLATE_T)
+    ridge = Manifold.extrude(foot(WALL + FIT + RIDGE_LEAN, h0), RIDGE_H) - \
+        Manifold.extrude(foot(WALL + FIT + RIDGE_LEAN + RIDGE_W, h0), RIDGE_H + 2).translate([0, 0, -1])
+    cx, cw, _ = NOTCH
+    ridge -= box(cx - cw / 2 - 2, 0, -1, cx + cw / 2 + 2, 300, RIDGE_H + 1)   # cable passes here
+    p += ridge.translate([0, 0, PLATE_T - 0.01])
     for x, y in TABS:
-        p += tube_axis(x, y, -80, 0, TUBE_D, h0)
+        p += tube_axis(x, y, -80, -TUBE_GAP, TUBE_D, h0)
     p = p - box(-400, -400, -500, 400, 400, 0)         # flat bottom
-    for x, y in plate_screws(h0):
-        p -= cyl(x, y, -1, PLATE_T + 1, CLEAR_D)
-        p -= cyl(x, y, -1, 1.2, HEAD_D)                 # head recess
     for x, y in TABS:
         p -= tube_axis(x, y, -90, -LEDGE, TUBE_BORE, h0)
         p -= tube_axis(x, y, -90, 1, CLEAR_D, h0)
-    for x in range(-60, 61, 12):                        # vent slots
-        p -= box(x - 1.5, -30, -1, x + 1.5, 30, PLATE_T + 1)
+    # no vent slots: their edges made the nozzle catch (layer shift in PETG, 2026-12-18); the rear wall vents
     return p
 
 
@@ -288,12 +312,12 @@ def main():
 
     # fit test: the middle of the rear wall with both tongues and the lip (print base down like
     # the shell; to test, hold it with the lip on the glass back over the buttons)
-    y_out, y_in = rear_wall_y()
+    y_out, y_in = rear_wall_y(h0)
     z_hinge = desk_pt(0, BTN_Y, BTN_Z, h0)[2] + TONGUE_FREE - TONGUE_LEN
     test = (shell ^ box(-22, y_in - 10, z_hinge - 3, 18, y_out + 1, 200)).translate([0, 0, -(z_hinge - 3)])
     parts_out = dict(parts, test_tongues=test)
     for name, m in parts_out.items():
-        t = to_trimesh(m)
+        t = to_trimesh(m.translate([0, 0, -to_trimesh(m).bounds[0][2]]))     # bottom on the bed
         t.export(os.path.join(out, name + ".stl"))
         ext = t.bounds[1] - t.bounds[0]
         print(f"{name}.stl: {ext[0]:.1f} x {ext[1]:.1f} x {ext[2]:.1f} mm, volume {t.volume / 1000:.1f} cm3, "
@@ -313,7 +337,7 @@ def main():
           f"high, rear edge {desk_pt(0, GLASS_Y1, 0, h0)[2]:.1f}; tilt {TILT:.0f} deg, H0 {h0:.2f}")
     for x in BUTTONS.values():
         a = desk_pt(x, BTN_Y, BTN_Z, h0)
-        print(f"  button x {x:+.2f}: actuator at desk Y {a[1]:.2f}, Z {a[2]:.2f}; rear wall inner Y {rear_wall_y()[1]:.2f}")
+        print(f"  button x {x:+.2f}: actuator at desk Y {a[1]:.2f}, Z {a[2]:.2f}; rear wall inner Y (foot) {rear_wall_y(h0)[1]:.2f}")
     bad = {k: v for k, v in checks.items() if v > 1e-6}
     for name, m in parts.items():
         n = len(m.decompose())
